@@ -9,6 +9,7 @@ import 'package:animalcensus/features/households/household_form_screen.dart';
 import 'package:animalcensus/features/households/household_list_screen.dart';
 import 'package:animalcensus/features/settings/settings_screen.dart';
 import 'package:animalcensus/features/upload/upload_screen.dart';
+import 'package:animalcensus/features/counting/counting_screen.dart';
 import 'package:animalcensus/features/home/home_screen.dart';
 
 class AnimalCensusApp extends ConsumerStatefulWidget {
@@ -75,6 +76,8 @@ class _AnimalCensusAppState extends ConsumerState<AnimalCensusApp> {
             );
           case '/upload':
             return MaterialPageRoute(builder: (_) => const UploadScreen());
+          case '/counting':
+            return MaterialPageRoute(builder: (_) => const CountingScreen());
           case '/settings':
             return MaterialPageRoute(builder: (_) => const SettingsScreen());
           default:

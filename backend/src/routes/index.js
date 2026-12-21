@@ -11,6 +11,8 @@ const syncRoutes = require('./sync.routes');
 const uploadRoutes = require('./upload.routes');
 const reportRoutes = require('./report.routes');
 const statisticsRoutes = require('./statistics.routes');
+const analyticsRoutes = require('./analytics.routes');
+const assistantRoutes = require('./assistant.routes');
 
 const router = express.Router();
 
@@ -34,5 +36,7 @@ router.use('/sync', ...protectedChain, syncRoutes);
 router.use('/upload', ...protectedChain, uploadRoutes);
 router.use('/reports', ...protectedChain, reportRoutes);
 router.use('/statistics', ...protectedChain, statisticsRoutes);
+router.use('/analytics', ...protectedChain, analyticsRoutes);
+router.use('/assistant', ...protectedChain, assistantRoutes);
 
 module.exports = router;

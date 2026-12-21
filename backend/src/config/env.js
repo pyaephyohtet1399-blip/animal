@@ -4,7 +4,9 @@ require('dotenv').config();
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().positive().default(3100),
-  MONGODB_URI: z.string().url(),
+  MONGODB_URI: z
+    .string()
+    .refine((value) => /^mongodb(\+srv)?:\/\/.+/.test(value), { message: 'Must be a mongodb:// or mongodb+srv:// URI' }),
   REDIS_URL: z.string().url(),
   JWT_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),

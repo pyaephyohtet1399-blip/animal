@@ -100,6 +100,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).pushNamed('/counting'),
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: const Text('ဓာတ်ပုံမှ တိရစ္ဆာန် ရေတွက်'),
+            ),
             const SizedBox(height: 16),
             const _CategoryBreakdown(),
           ],

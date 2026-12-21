@@ -26,6 +26,15 @@ import { parseWardVillage, type ApiWardVillage } from "@/lib/repositories/ward-v
 import { compareNames } from "@/lib/search";
 import type { Category, InterviewInfo, Township, TownVillage, WardVillage } from "@/types/census";
 import type { CensusDataset } from "@/types/census-records";
+import type {
+  AnomalyResponse,
+  AssistantAnswer,
+  ForecastMetric,
+  ForecastResponse,
+  RiskMapResponse,
+  TrendGranularity,
+  TrendResponse,
+} from "@/types/analytics";
 import type { LivestockCensus } from "@/types/livestock";
 
 /**
@@ -67,7 +76,7 @@ type SurveyDetailsResponse = { data: ApiSurveyDetail[] };
 export const censusApi = createApi({
   reducerPath: "censusApi",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["Locations", "Categories", "Surveys", "Census"],
+  tagTypes: ["Locations", "Categories", "Surveys", "Census", "Analytics"],
   /** Cached five minutes past the last subscriber — long enough to page around. */
   keepUnusedDataFor: 300,
   endpoints: (build) => ({
@@ -285,6 +294,43 @@ export const censusApi = createApi({
       transformResponse: (response: { data: CensusOverview }) => response.data,
       providesTags: ["Census"],
     }),
+
+    getRiskMap: build.query<RiskMapResponse, void>({
+      query: () => "analytics/risk-map",
+      transformResponse: (response: { data: RiskMapResponse }) => response.data,
+      providesTags: ["Analytics"],
+    }),
+
+    getAnomalies: build.query<AnomalyResponse, void>({
+      query: () => "analytics/anomalies",
+      transformResponse: (response: { data: AnomalyResponse }) => response.data,
+      providesTags: ["Analytics"],
+    }),
+
+    getTrends: build.query<TrendResponse, TrendGranularity>({
+      query: (granularity) => `analytics/trends?granularity=${granularity}`,
+      transformResponse: (response: { data: TrendResponse }) => response.data,
+      providesTags: ["Analytics"],
+    }),
+
+    getForecast: build.query<
+      ForecastResponse,
+      { granularity: TrendGranularity; months: number; metric: ForecastMetric }
+    >({
+      query: ({ granularity, months, metric }) =>
+        `analytics/forecast?granularity=${granularity}&months=${months}&metric=${metric}`,
+      transformResponse: (response: { data: ForecastResponse }) => response.data,
+      providesTags: ["Analytics"],
+    }),
+
+    askAssistant: build.mutation<AssistantAnswer, string>({
+      query: (question) => ({
+        url: "assistant/ask",
+        method: "POST",
+        body: { question },
+      }),
+      transformResponse: (response: { data: AssistantAnswer }) => response.data,
+    }),
   }),
 });
 
@@ -299,6 +345,11 @@ const {
   useGetSurveyDetailQuery,
   useUpdateSurveyMutation,
   useGetOverviewQuery,
+  useGetRiskMapQuery,
+  useGetAnomaliesQuery,
+  useGetTrendsQuery,
+  useGetForecastQuery,
+  useAskAssistantMutation,
 } = censusApi;
 
 export {
@@ -312,4 +363,9 @@ export {
   useGetSurveyDetailQuery,
   useGetOverviewQuery,
   useUpdateSurveyMutation,
+  useGetRiskMapQuery,
+  useGetAnomaliesQuery,
+  useGetTrendsQuery,
+  useGetForecastQuery,
+  useAskAssistantMutation,
 };
