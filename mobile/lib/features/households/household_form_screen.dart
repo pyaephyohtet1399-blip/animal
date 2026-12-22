@@ -1,14 +1,21 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import 'package:animalcensus/app_providers.dart';
+import 'package:animalcensus/core/ai/animal_detector.dart';
+import 'package:animalcensus/core/ai/category_mapping.dart';
 import 'package:animalcensus/core/errors/app_exception.dart';
 import 'package:animalcensus/core/models/household.dart';
 import 'package:animalcensus/core/reference/reference_repository.dart';
 import 'package:animalcensus/core/sync/validation_rules.dart';
 import 'package:animalcensus/core/utils/local_id.dart';
+import 'package:animalcensus/features/counting/counting_controller.dart';
+import 'package:animalcensus/features/counting/prefill_review_sheet.dart';
 
 class HouseholdFormScreen extends ConsumerStatefulWidget {
   const HouseholdFormScreen({super.key, this.localRowId});
@@ -55,6 +62,13 @@ class _HouseholdFormScreenState extends ConsumerState<HouseholdFormScreen> {
   bool _showIssues = false;
   String? _saveError;
   List<_AnimalDraft> _drafts = [];
+
+  /// Group code whose AI detection is currently running (null = none).
+  String? _detectingGroup;
+
+  /// Counts the AI contributed per group and species in this session, used by
+  /// the save-time cross-check (see [_confirmAiCrossCheck]).
+  final Map<String, Map<AnimalKind, int>> _aiSuggested = {};
 
   bool get _isEdit => widget.localRowId != null;
 
@@ -151,6 +165,7 @@ class _HouseholdFormScreenState extends ConsumerState<HouseholdFormScreen> {
       setState(() => _showIssues = true);
       return;
     }
+    if (!await _confirmAiCrossCheck(record)) return;
     setState(() {
       _saving = true;
       _showIssues = false;
@@ -196,6 +211,167 @@ class _HouseholdFormScreenState extends ConsumerState<HouseholdFormScreen> {
     if (confirmed != true) return;
     await ref.read(appDatabaseProvider).deleteRecord(_localId);
     if (mounted) Navigator.of(context).pop();
+  }
+
+  /// Lets the user photograph animals and copies the confirmed AI counts into
+  /// the drafts of [group] (see `docs/ai-prefill-spec.md`).
+  Future<void> _runAiPrefill(AnimalGroup group) async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('ကင်မရာဖြင့် ရိုက်ပြီး ရေတွက်'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('ဂယ်လရီမှ ဓာတ်ပုံ ရွေး'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      imageQuality: 85,
+      maxWidth: 1600,
+    );
+    if (picked == null || !mounted) return;
+
+    List<CategoryOption>? loaded =
+        ref.read(categoriesProvider(group.code)).value;
+    if (loaded == null) {
+      try {
+        loaded = await ref.read(categoriesProvider(group.code).future);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('အမျိုးအစား စာရင်း မရနိုင်ပါ — အင်တာနက်ဖြင့် ပြန်ဆွဲပါ'),
+            ),
+          );
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
+    final categories = loaded ?? const <CategoryOption>[];
+    if (categories.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('အမျိုးအစား စာရင်း မရနိုင်ပါ — အင်တာနက်ဖြင့် ပြန်ဆွဲပါ'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _detectingGroup = group.code);
+    try {
+      final detector = await ref.read(animalDetectorProvider.future);
+      final detections = await detector.detect(File(picked.path));
+      if (!mounted) return;
+
+      final entries = await showPrefillReviewSheet(
+        context,
+        group: group,
+        detections: detections,
+        categories: categories,
+        isDemo: detector.isDemo,
+      );
+      if (entries == null || entries.isEmpty || !mounted) return;
+
+      setState(() {
+        for (final entry in entries) {
+          _drafts.add(
+            _AnimalDraft(
+              group: entry.group,
+              categoryId: entry.categoryId,
+              ageLimit: entry.ageLimit,
+              sex: entry.sex,
+              count: '${entry.count}',
+            ),
+          );
+          final kind = kindForCategory(group, entry.categoryId);
+          if (kind != null) {
+            final byKind = _aiSuggested.putIfAbsent(group.code, () => {});
+            byKind[kind] = (byKind[kind] ?? 0) + entry.count;
+          }
+        }
+        _showIssues = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('AI ရေတွက်၍ မရပါ: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _detectingGroup = null);
+    }
+  }
+
+  /// Warns (without blocking) when the form holds fewer animals than the AI
+  /// counted for a species the user pre-filled earlier.
+  Future<bool> _confirmAiCrossCheck(HouseholdRecord record) async {
+    if (_aiSuggested.isEmpty) return true;
+    final mismatches = <String>[];
+    for (final group in AnimalGroup.values) {
+      final suggested = _aiSuggested[group.code];
+      if (suggested == null) continue;
+      for (final entry in suggested.entries) {
+        final formTotal = record.animals
+            .where((animal) =>
+                animal.group == group.code &&
+                categoryMatchesKind(group, animal.categoryId, entry.key))
+            .fold<int>(0, (sum, animal) => sum + animal.count);
+        if (formTotal < entry.value) {
+          mismatches.add(
+            '${entry.key.labelMm} (${group.displayName}): AI က ${entry.value} ကောင်၊ ဖောင်တွင် $formTotal ကောင်',
+          );
+        }
+      }
+    }
+    if (mismatches.isEmpty) return true;
+
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('AI နှင့် ဖောင် ကွာဟမှု'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('အောက်ပါတို့ကို ပြန်စစ်ပါ:'),
+            const SizedBox(height: 8),
+            for (final mismatch in mismatches)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('• $mismatch'),
+              ),
+            const SizedBox(height: 8),
+            const Text('ဆက်လက် သိမ်းမည်လား?'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('မဆက်ပါ'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('ဆက်လုပ်မည်'),
+          ),
+        ],
+      ),
+    );
+    return proceed ?? false;
   }
 
   Future<void> _pickDate() async {
@@ -394,6 +570,19 @@ class _HouseholdFormScreenState extends ConsumerState<HouseholdFormScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'AI ဖြင့် ဖြည့်ရန်',
+                  onPressed: _detectingGroup == null
+                      ? () => _runAiPrefill(group)
+                      : null,
+                  icon: _detectingGroup == group.code
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.photo_camera_outlined),
                 ),
                 TextButton.icon(
                   onPressed: () {
