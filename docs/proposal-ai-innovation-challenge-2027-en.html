@@ -1,0 +1,203 @@
+<!doctype html><html lang="my"><head><meta charset="utf-8">
+<title>Project Proposal - AI Innovation Challenge 2027</title>
+<style>
+@page { size: A4; margin: 18mm 15mm; }
+* { box-sizing: border-box; }
+body { font-family: 'Pyidaungsu','Myanmar Text','Noto Sans Myanmar',sans-serif;
+       font-size: 10.5pt; line-height: 1.55; color: #111; margin: 0; }
+h1 { text-align: center; font-size: 18pt; color: #1f4e28; margin: 0 0 10pt; }
+h2 { font-size: 13pt; color: #1f4e28; border-bottom: 1px solid #d8e0d6;
+     padding-bottom: 2pt; margin: 14pt 0 6pt; }
+h3 { font-size: 11.5pt; margin: 10pt 0 4pt; }
+p { margin: 4pt 0; text-align: justify; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.5pt; }
+th, td { border: 1px solid #999; padding: 3pt 5pt; vertical-align: top; text-align: left; }
+th { background: #eef3ec; }
+pre { background: #f5f5f5; border: 1px solid #e5e5e5; padding: 6pt 8pt;
+      font-family: Consolas, monospace; font-size: 8.5pt; white-space: pre-wrap;
+      line-height: 1.35; }
+blockquote { border-left: 3px solid #9aa89a; margin: 6pt 0; padding: 2pt 10pt;
+             color: #444; font-style: italic; }
+ul { margin: 4pt 0 6pt 18pt; padding: 0; }
+li { margin: 2pt 0; }
+code { font-family: Consolas, monospace; font-size: 9pt; background: #f2f2f2;
+       padding: 0 2pt; border-radius: 2pt; }
+</style></head><body>
+<h1>Project Proposal</h1>
+<p><strong>AI Innovation Challenge and Technology Showcase, 2027</strong></p>
+<p>Ministry of Science and Technology / NSPU · LMC Special Fund Project (2024)</p>
+<h2>1. Project Title</h2>
+<p><strong>AI-powered Livestock Census and Disease Risk Early-Warning System for District Administration</strong></p>
+<h2>2. Selected Track and Sub-field</h2>
+<table>
+<tr><th>Track</th><th>Sub-field</th></tr>
+<tr><td><strong>Track 1 — AI Only</strong></td><td><strong>AI for Agriculture &amp; Disaster Management</strong> (primary); supporting: <strong>Computer Vision &amp; Video Analytics</strong> (Object Detection) and <strong>NLP &amp; Generative AI</strong> (Burmese-language chatbot)</td></tr>
+</table>
+<blockquote>The project applies AI to livestock census data and disease-risk early warning in the agriculture sector, which is why Agriculture &amp; Disaster Management is the primary sub-field.</blockquote>
+<h2>3. Project Background / Problem Statement</h2>
+<p>In a large district such as Meiktila District, village-level livestock data is still collected with paper forms, Excel sheets and phone interviews. As a result:</p>
+<ul>
+<li><strong>Data latency</strong> — figures are outdated by the time they reach the district office</li>
+<li><strong>Duplicate and erroneous records</strong> — the same household counted twice, or impossible counts, are not caught immediately</li>
+<li><strong>No early warning for disease outbreaks</strong> — areas with high animal density can spread infections quickly</li>
+<li><strong>Poor connectivity</strong> in rural areas makes existing digital tools unusable for field staff</li>
+<li><strong>No predictive capability</strong> — breeding stock and population growth cannot be anticipated</li>
+</ul>
+<p>The core problem is: <strong>&quot;data is collected, but it is not turned into AI-driven risk prediction.&quot;</strong></p>
+<h2>4. Project Objectives</h2>
+<p>1. Build an <strong>offline-first</strong> mobile census app usable in villages without internet</p>
+<p>2. Add <strong>on-device AI</strong> that counts animals from a photo via Object Detection</p>
+<p>3. Produce a village-level <strong>disease-risk map</strong> based on animal density</p>
+<p>4. Provide a <strong>Burmese-language AI assistant</strong> to support district officers&#x27; decisions</p>
+<p>5. Automatically detect bad data with <strong>Anomaly Detection</strong></p>
+<p>6. <strong>Forecast</strong> monthly/annual animal counts and breeding growth</p>
+<p>7. Build a system that scales to <strong>840 villages and 845 users</strong> in the district</p>
+<h2>5. Proposed Solution</h2>
+<p>An integrated district-level livestock system covering four stages of the census:</p>
+<pre>📱 Village staff (Flutter, offline-first)
+      └─ household form + photo-based animal counting (on-device AI)
+              ↓  stored in SQLite → idempotent upload
+🖥️  Backend (Node.js/Express + MongoDB Atlas + Redis)
+      └─ JWT/RBAC, role-scoped data, audit log
+              ↓
+🧠 AI analytics (backend)
+      ├─ Disease risk score / risk map
+      ├─ Data anomaly detection
+      ├─ Monthly/annual trends + forecast
+      └─ Burmese assistant (answers from live data)
+              ↓
+🌐 District administration web app (Next.js)
+      └─ Dashboard, Analytics, Risk Map (MapTiler), Chat widget on every page</pre>
+<p><strong>Current status (prototype maturity):</strong> the backend API, web dashboard and mobile app skeleton are built. The AI analytics (risk, anomaly, trend, forecast, Burmese assistant) have been tested against district data. Object detection is scaffolded to run on-device with TFLite; training on a local photo dataset remains.</p>
+<h2>6. AI/AI-IoT Technology and Methodology</h2>
+<table>
+<tr><th>Component</th><th>AI Technology</th><th>Model / Algorithm</th></tr>
+<tr><td>Photo-based animal counting</td><td>Computer Vision — Object Detection</td><td><strong>YOLO11n</strong> (Ultralytics) → <strong>TFLite</strong> (int8/float16) on-device</td></tr>
+<tr><td>Burmese assistant</td><td>NLP — Intent Classification + (optional) LLM</td><td>Intent/entity parser (Burmese keywords) + LLM function-calling</td></tr>
+<tr><td>Data anomaly detection</td><td>Unsupervised ML</td><td>z-score + IQR (baseline) → <strong>Isolation Forest</strong></td></tr>
+<tr><td>Disease risk</td><td>Risk modelling</td><td>Density + species weighting (explainable score) → XGBoost</td></tr>
+<tr><td>Population forecast</td><td>Time series</td><td>Linear regression (baseline) → Prophet/SARIMA</td></tr>
+</table>
+<p><strong>Methodology (summary)</strong></p>
+<p>1. The mobile app runs the TFLite model on-device (no internet) and stores results with the household form</p>
+<p>2. The server aggregates animals by village and computes risk, anomalies and forecasts</p>
+<p>3. The assistant extracts intent (view, search, risk check) and entities (township/village, animal type) from natural language and queries data only through a <strong>pre-defined query builder</strong> (no raw query → injection-safe)</p>
+<p>4. Model outputs are shown with confidence/score so a human can verify</p>
+<h2>7. System Architecture / Workflow</h2>
+<p><strong>Layered architecture</strong></p>
+<pre>Client (Flutter Mobile / Next.js Web)
+   ↓ HTTPS REST (JWT)
+API Gateway (rate limit, CORS, security headers)
+   ↓
+Express Middleware (auth → RBAC → audit log → Zod validation)
+   ↓
+Controller → Service → Repository (Mongoose)
+   ↓
+Data: MongoDB Atlas (primary) | Redis (cache, idempotency, lock) | SQLite (client offline)
+   ↓
+AI Layer: Analytics Service | Assistant Service | (TFLite on device)</pre>
+<p><strong>Workflow (one census record)</strong></p>
+<p>1. Village user logs in → mobile app (works offline)</p>
+<p>2. Fills the household form → takes a photo → on-device AI estimates the count → human confirms</p>
+<p>3. Saved to a SQLite queue → uploaded when online (Idempotency-Key prevents duplicates)</p>
+<p>4. Township → District review and approval</p>
+<p>5. District dashboard shows risk and forecasts → decisions</p>
+<p>6. Risk Map colours villages by risk level</p>
+<h2>8. Data/Dataset and Source</h2>
+<table>
+<tr><th>Data</th><th>Source</th><th>Note</th></tr>
+<tr><td>Census records</td><td>Meiktila District livestock/health administration</td><td>840 villages, household records</td></tr>
+<tr><td>Place names</td><td>Township/tract/village registry</td><td>District administration data</td></tr>
+<tr><td>Animal photos</td><td>Collected by the team in villages</td><td>Target 300–500 images</td></tr>
+<tr><td>Open dataset</td><td>Roboflow Universe / Kaggle (livestock)</td><td>License checked, sources cited</td></tr>
+<tr><td>Pretrained model</td><td>Ultralytics YOLO11n (COCO)</td><td>open-source</td></tr>
+<tr><td>Maps</td><td>MapTiler (Streets v2)</td><td>API key</td></tr>
+</table>
+<blockquote><strong>Generative AI tools disclosure:</strong> generative AI assistant tools (e.g. SubQ/OpenCode AI agent) were used to help draft this proposal and write code. Dataset sources are cited as originally published. (Replace with the exact tools actually used.)</blockquote>
+<h2>9. Prototype / Expected Output</h2>
+<ul>
+<li><strong>Mobile app (Flutter)</strong> — offline household forms, photo animal counting, Excel backup/import</li>
+<li><strong>Web app (Next.js)</strong> — district dashboard, AI Analytics page, Risk Map, Chat widget on every page</li>
+<li><strong>Backend API</strong> — JWT/RBAC, sync, reports, analytics, assistant endpoints</li>
+<li><strong>AI outputs</strong>:</li>
+<li>Disease risk score (0–100) and level (critical/high/medium/low) per village</li>
+<li>Suspicious records list (z-score/IQR)</li>
+<li>Monthly/annual trend and 6-period forecast with a confidence band</li>
+<li>Burmese Q&amp;A (&quot;How many cattle?&quot; → number based on village/township)</li>
+</ul>
+<h2>10. Application and Benefits</h2>
+<table>
+<tr><th>Stakeholder</th><th>Benefit</th></tr>
+<tr><td>Village staff</td><td>Works without internet; automatic counting from photos</td></tr>
+<tr><td>Township/district administration</td><td>Instant summaries; prioritise high-risk villages</td></tr>
+<tr><td>Animal health</td><td>Early warning where outbreak risk is high → targeted vaccination</td></tr>
+<tr><td>Farmers/public</td><td>Transparent records, lower losses</td></tr>
+</table>
+<p>Overall: faster census, fewer data errors, and disease-risk prevention.</p>
+<h2>11. Innovation / Novelty</h2>
+<p>1. <strong>Offline-first AI</strong> — on-device TFLite counting works in villages without internet (a first in the region)</p>
+<p>2. <strong>Burmese-language AI assistant</strong> connected directly to census data (intent parser works without an LLM)</p>
+<p>3. <strong>CV + NLP + Analytics in one system</strong> (photo → data → risk map → Q&amp;A)</p>
+<p>4. <strong>Explainable risk score</strong> — based on density/species weights, not a black box</p>
+<p>5. <strong>Designed for low-resource settings</strong> (offline, older phones, Burmese script, low data volume)</p>
+<h2>12. Technology Transfer / Commercialization Potential</h2>
+<ul>
+<li><strong>Phase 1</strong> — pilot at Meiktila District livestock department</li>
+<li><strong>Scale</strong> — additional districts → statewide/nationwide (multi-district)</li>
+<li><strong>Products</strong>: district SaaS subscription, risk-report service for NGOs/farms, reuse of the offline census app for other data collection (e.g. health surveys)</li>
+<li><strong>IP</strong> — the local Burmese NLP module and risk engine can be protected</li>
+<li><strong>Low cost</strong> (open-source stack, phones only) → wide adoption in-country</li>
+</ul>
+<h2>13. Implementation Plan</h2>
+<table>
+<tr><th>Phase</th><th>Work</th><th>Time</th></tr>
+<tr><td>1</td><td>Requirements, design, field data collection</td><td>Months 1–2</td></tr>
+<tr><td>2</td><td>Annotation + YOLO training + TFLite export</td><td>Months 2–3</td></tr>
+<tr><td>3</td><td>Mobile integration + offline sync testing</td><td>Months 3–4</td></tr>
+<tr><td>4</td><td>AI analytics (risk/anomaly/forecast) + assistant tuning</td><td>Months 4–5</td></tr>
+<tr><td>5</td><td>Web dashboard + map + user testing (township office)</td><td>Months 5–6</td></tr>
+<tr><td>6</td><td>District pilot, evaluation, paper/scale-up plan</td><td>Months 6–8</td></tr>
+</table>
+<h2>14. Required Hardware/Software/Resources</h2>
+<p><strong>Software (mostly open-source)</strong></p>
+<ul>
+<li>Backend: Node.js 20, Express, MongoDB Atlas, Redis</li>
+<li>Web: Next.js 16, React 19, Tailwind CSS 4, Redux Toolkit, Recharts, MapTiler</li>
+<li>Mobile: Flutter, Riverpod, Drift (SQLite), TFLite (<code>tflite_flutter</code>), <code>image_picker</code></li>
+<li>AI: Python 3.11, Ultralytics YOLO11, TensorFlow Lite, scikit-learn, (optional) Prophet</li>
+</ul>
+<p><strong>Hardware</strong></p>
+<ul>
+<li>A GPU computer or Google Colab (T4) for training</li>
+<li>2–3 Android phones for field testing</li>
+<li>Camera phones for the photo dataset</li>
+</ul>
+<p><strong>Data/Other</strong></p>
+<ul>
+<li>Atlas cluster (production data)</li>
+<li>Village field-access permission</li>
+<li>Annotation time (people)</li>
+</ul>
+<h2>15. Team Members&#x27; Details</h2>
+<table>
+<tr><th>Name</th><th>Role</th><th>Organisation</th><th>Email</th><th>Phone</th></tr>
+<tr><td>[Add name]</td><td>Team Leader / Project In-charge</td><td>[University/Department]</td><td>[email]</td><td>[phone]</td></tr>
+<tr><td>[Add name]</td><td>AI/ML Engineer (CV)</td><td></td><td></td><td></td></tr>
+<tr><td>[Add name]</td><td>NLP / Backend Engineer</td><td></td><td></td><td></td></tr>
+<tr><td>[Add name]</td><td>Mobile Developer</td><td></td><td></td><td></td></tr>
+<tr><td>[Add name]</td><td>Domain Expert (livestock)</td><td></td><td></td><td></td></tr>
+</table>
+<blockquote>A team may have 3 to 5 members. Fill in your own details.</blockquote>
+<h2>16. Project In-charge Details</h2>
+<table>
+<tr><th>Field</th><th>Detail</th></tr>
+<tr><td>Name</td><td>[Project In-charge name]</td></tr>
+<tr><td>Position</td><td>[Team Leader]</td></tr>
+<tr><td>Organisation</td><td>[University / Department]</td></tr>
+<tr><td>Phone</td><td>[phone]</td></tr>
+<tr><td>Email</td><td>[email]</td></tr>
+<tr><td>Address</td><td>[address]</td></tr>
+</table>
+<p><strong>Reference:</strong> AI Innovation Challenge and Technology Showcase, 2027 — Invitation for Project Proposal (Ministry of Science and Technology / NSPU / LMC Special Fund Project 2024)</p>
+<p><strong>Submission deadlines (per invitation):</strong> proposal submission 9-1-2026 to 23-1-2026 · 15-page proposal 30-1-2026 · final event 21-1-2027 (NSPU)</p>
+</body></html>

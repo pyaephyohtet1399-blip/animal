@@ -83,6 +83,22 @@ export interface AssistantLocation {
   name: string;
 }
 
+export interface AssistantToolCall {
+  name: string;
+  args: Record<string, unknown>;
+  ok: boolean;
+}
+
+export interface AssistantChatReply {
+  reply: string;
+  toolCalls: AssistantToolCall[];
+}
+
+export interface AssistantChatTurn {
+  role: "user" | "assistant";
+  text: string;
+}
+
 export interface AssistantAnswer {
   intent: "count" | "risk" | "anomaly";
   entities: {

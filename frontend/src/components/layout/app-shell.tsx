@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { AssistantChatWidget } from "@/components/analytics/assistant-chat-widget";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 
@@ -32,6 +33,8 @@ export function AppShell({ children }: AppShellProps) {
           <div className="mx-auto w-full max-w-[1600px]">{children}</div>
         </main>
       </div>
+
+      <AssistantChatWidget />
     </div>
   );
 }

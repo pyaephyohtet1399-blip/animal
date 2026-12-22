@@ -1,7 +1,9 @@
 import {
+  Bot,
   ChartColumn,
   ClipboardList,
   LayoutDashboard,
+  Map,
   type LucideIcon,
 } from "lucide-react";
 
@@ -60,6 +62,20 @@ export const navigationSections: NavigationSection[] = [
         labelMm: "စာရင်းများ",
         href: "/reports",
         icon: ChartColumn,
+        enabled: true,
+      },
+      {
+        label: "AI Analytics",
+        labelMm: "AI ဆန်းစစ်ချက်",
+        href: "/analytics",
+        icon: Bot,
+        enabled: true,
+      },
+      {
+        label: "Risk Map",
+        labelMm: "အန္တရာယ် မြေပုံ",
+        href: "/map",
+        icon: Map,
         enabled: true,
       },
     ],

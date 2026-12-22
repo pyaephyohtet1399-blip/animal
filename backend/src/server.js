@@ -1,6 +1,12 @@
+const dns = require('dns');
 const mongoose = require('mongoose');
 const { loadEnv } = require('./config/env');
 const logger = require('./utils/logger');
+
+// Prefer IPv4 records: on networks without working IPv6 (common on Windows +
+// VPN), Node's default verbatim order makes outbound HTTPS (e.g. the Gemini
+// API) fail with "fetch failed" even though the host is reachable.
+dns.setDefaultResultOrder('ipv4first');
 
 const main = async () => {
   const env = loadEnv();

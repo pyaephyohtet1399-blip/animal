@@ -1,5 +1,7 @@
 const Survey = require('../models/Survey');
 const { buildSurveyScope } = require('../middleware/scope');
+const { isolationForestScores } = require('./isolationForest');
+const { smoothingForecast } = require('./forecast');
 
 const villageTotalsPipeline = (match) => [
   { $match: match },
@@ -60,13 +62,24 @@ const anomalies = async (user, zThreshold = 2.5) => {
   const lower = q1 - 1.5 * iqr;
   const upper = q3 + 1.5 * iqr;
 
+  const features = villages.map((v) => [v.total, v.big, v.small, v.poultry, v.breeding]);
+  const mlScores = isolationForestScores(features);
+
   const flagged = villages
-    .map((v) => {
+    .map((v, index) => {
       const z = sd > 0 ? (v.total - m) / sd : 0;
+      const mlScore = Math.round(mlScores[index] * 100);
       const reasons = [];
       if (Math.abs(z) >= zThreshold) reasons.push('zscore_outlier');
       if (v.total > upper || v.total < lower) reasons.push('iqr_outlier');
-      return { ...v, zScore: Number(z.toFixed(2)), anomalyScore: Math.min(100, Math.round(Math.abs(z) * 25)), reasons };
+      if (mlScore >= 65 && villages.length >= 10) reasons.push('isolation_forest');
+      return {
+        ...v,
+        zScore: Number(z.toFixed(2)),
+        mlScore,
+        anomalyScore: Math.min(100, Math.max(Math.round(Math.abs(z) * 25), mlScore)),
+        reasons
+      };
     })
     .filter((v) => v.reasons.length)
     .sort((a, b) => b.anomalyScore - a.anomalyScore);
@@ -74,6 +87,7 @@ const anomalies = async (user, zThreshold = 2.5) => {
   return {
     flagged,
     checked: villages.length,
+    methods: ['zscore_iqr', 'isolation_forest'],
     stats: {
       mean: Math.round(m),
       std: Math.round(sd),
@@ -218,28 +232,50 @@ const forecast = async (user, { granularity = 'month', months = 6, metric = 'tot
   if (!series.length) {
     return { method: 'insufficient_data', granularity, metric, history: [], forecast: [] };
   }
+
   const values = series.map((row) => Number(row[metric] || 0));
-  const sparse = values.length < 3;
-  const { slope, intercept, r2, residualStd } = sparse
-    ? { slope: 0, intercept: mean(values), r2: 0, residualStd: stdDev(values) }
-    : linearRegression(values);
-  const band = Math.max(residualStd * 1.5, 0);
-
-  const forecastRows = Array.from({ length: months }, (_, i) => {
-    const index = values.length + i;
-    const predicted = Math.max(0, Math.round(intercept + slope * index));
-    return {
-      period: shiftPeriod(series[series.length - 1].period, i + 1, granularity),
-      predicted,
-      lower: Math.max(0, Math.round(predicted - band)),
-      upper: Math.round(predicted + band)
-    };
-  });
-
   const last = values[values.length - 1];
-  const growthRate = !sparse && last > 0 ? Number(((slope / last) * 100).toFixed(1)) : 0;
+
+  let predictions;
+  let method;
+  let r2 = 0;
+  let band = stdDev(values) * 0.5;
+
+  if (values.length < 3) {
+    method = 'moving_average';
+    const average = Math.round(mean(values));
+    predictions = Array.from({ length: months }, () => average);
+    band = stdDev(values);
+  } else if (values.length < 5) {
+    const { slope, intercept, r2: fitR2, residualStd } = linearRegression(values);
+    method = 'linear_regression';
+    r2 = fitR2;
+    band = residualStd * 1.5;
+    predictions = Array.from({ length: months }, (_, i) =>
+      Math.max(0, Math.round(intercept + slope * (values.length + i)))
+    );
+  } else {
+    const seasonLength = granularity === 'month' ? 12 : granularity === 'day' ? 7 : 0;
+    const smoothed = smoothingForecast(values, months, { seasonLength });
+    method = smoothed.method;
+    predictions = smoothed.predictions.map((value) => Math.max(0, Math.round(value)));
+    band = Math.sqrt(smoothed.sse / Math.max(1, values.length - 2)) * 1.5;
+  }
+
+  const forecastRows = predictions.map((predicted, i) => ({
+    period: shiftPeriod(series[series.length - 1].period, i + 1, granularity),
+    predicted,
+    lower: Math.max(0, Math.round(predicted - band)),
+    upper: Math.round(predicted + band)
+  }));
+
+  const growthRate =
+    last > 0 && forecastRows.length
+      ? Number((((forecastRows[0].predicted - last) / last) * 100).toFixed(1))
+      : 0;
+
   return {
-    method: sparse ? 'moving_average' : 'linear_regression',
+    method,
     granularity,
     metric,
     growthRatePerPeriod: growthRate,

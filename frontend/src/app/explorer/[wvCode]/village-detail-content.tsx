@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useParams } from "next/navigation";
 import { InterviewTable } from "@/components/interview/interview-table";
 import { VillageHeader } from "@/components/village/village-header";
+import { VillageMap } from "@/components/village/village-map";
 import { VillageSummary } from "@/components/village/village-summary";
 import { selectInterviewsByWardVillage } from "@/lib/repositories/interview";
 import { findWardVillageChain } from "@/lib/repositories/explorer";
@@ -100,6 +101,12 @@ export function VillageDetailContent() {
         tract={chain.tract}
         township={chain.township}
         interviewCount={interviews.length}
+      />
+
+      <VillageMap
+        village={chain.village}
+        tract={chain.tract}
+        township={chain.township}
       />
 
       <InterviewTable

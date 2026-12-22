@@ -28,7 +28,8 @@ import type { Category, InterviewInfo, Township, TownVillage, WardVillage } from
 import type { CensusDataset } from "@/types/census-records";
 import type {
   AnomalyResponse,
-  AssistantAnswer,
+  AssistantChatReply,
+  AssistantChatTurn,
   ForecastMetric,
   ForecastResponse,
   RiskMapResponse,
@@ -323,13 +324,29 @@ export const censusApi = createApi({
       providesTags: ["Analytics"],
     }),
 
-    askAssistant: build.mutation<AssistantAnswer, string>({
+    askAssistant: build.mutation<
+      AssistantChatReply,
+      { message: string; history: AssistantChatTurn[] }
+    >({
+      query: (body) => ({
+        url: "assistant/chat",
+        method: "POST",
+        body,
+      }),
+      transformResponse: (response: { data: AssistantChatReply }) => response.data,
+    }),
+
+    askLocalAssistant: build.mutation<
+      { answer: string; intent: string },
+      string
+    >({
       query: (question) => ({
         url: "assistant/ask",
         method: "POST",
         body: { question },
       }),
-      transformResponse: (response: { data: AssistantAnswer }) => response.data,
+      transformResponse: (response: { data: { answer: string; intent: string } }) =>
+        response.data,
     }),
   }),
 });
@@ -350,6 +367,7 @@ const {
   useGetTrendsQuery,
   useGetForecastQuery,
   useAskAssistantMutation,
+  useAskLocalAssistantMutation,
 } = censusApi;
 
 export {
@@ -368,4 +386,5 @@ export {
   useGetTrendsQuery,
   useGetForecastQuery,
   useAskAssistantMutation,
+  useAskLocalAssistantMutation,
 };

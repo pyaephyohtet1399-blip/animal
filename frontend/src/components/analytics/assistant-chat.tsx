@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import { Bot, SendHorizontal, User } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Bot, SendHorizontal, Trash2, User } from "lucide-react";
 
+import { MarkdownText } from "@/components/shared/markdown-text";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,74 +12,62 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { useAssistantChat } from "@/hooks/use-assistant-chat";
 import { cn } from "@/lib/cn";
-import { apiErrorMessage } from "@/services/api/api-error";
-import { useAskAssistantMutation } from "@/services/api/censusApi";
-
-interface ChatMessage {
-  id: number;
-  role: "user" | "assistant";
-  text: string;
-}
 
 const SUGGESTIONS = [
-  "နွား ဘယ်နှကောင်ရှိလဲ",
-  "ထူးဆန်းတဲ့ စာရင်း ရှိလား",
-  "အန္တရာယ်မြင့်တဲ့ ကျေးရွာတွေ ပြပါ",
+  "ကြက်အကောင်ရေ အများဆုံး ရွာက ဘယ်ရွာလဲ",
+  "မြို့နယ်တစ်ခုမှာ ကျေးရွာဘယ်နှစ်ရွာရှိလဲ",
+  "ပျမ်းမျှ အိမ်ထောင်စု ဘယ်လောက်ရှိလဲ",
+  "နွားအမျိုးအစားတစ်ခုချင်းစီကို ရှင်းပြပါ",
 ];
 
+/** ChatGPT-style assistant card used on the AI Analytics page. */
 export function AssistantChat() {
-  const [ask, { isLoading, error }] = useAskAssistantMutation();
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 0,
-      role: "assistant",
-      text: "မင်္ဂလာပါ။ စာရင်းဒေတာအကြောင်း မြန်မာလို မေးနိုင်ပါတယ်။ ဥပမာ — “နွား ဘယ်နှကောင်ရှိလဲ”",
-    },
-  ]);
   const [input, setInput] = useState("");
-  const nextId = useRef(1);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const { messages, send, clear, isLoading } = useAssistantChat();
 
-  const send = async (question: string) => {
-    const trimmed = question.trim();
-    if (!trimmed || isLoading) return;
-    setMessages((prev) => [
-      ...prev,
-      { id: nextId.current++, role: "user", text: trimmed },
-    ]);
+  useEffect(() => {
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [messages, isLoading]);
+
+  const submit = () => {
+    const value = input;
     setInput("");
-    try {
-      const answer = await ask(trimmed).unwrap();
-      setMessages((prev) => [
-        ...prev,
-        { id: nextId.current++, role: "assistant", text: answer.answer },
-      ]);
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: nextId.current++,
-          role: "assistant",
-          text: "ဖြေပေးနိုင်ခြင်း မရှိပါ။ မေးခွန်းကို ပြောင်းပြီး ထပ်ကြိုးစားပါ။",
-        },
-      ]);
-    }
+    void send(value);
   };
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    void send(input);
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      submit();
+    }
   };
 
   return (
     <Card className="flex h-[520px] flex-col">
-      <CardHeader>
-        <CardTitle>AI Assistant</CardTitle>
-        <CardDescription>မြန်မာလို မေးမြန်းနိုင်သော စာရင်းအကူအညီ</CardDescription>
+      <CardHeader className="flex-row items-start justify-between gap-2">
+        <div>
+          <CardTitle>AI Assistant</CardTitle>
+          <CardDescription>မြန်မာလို မေးမြန်းနိုင်သော စာရင်းအကူအညီ</CardDescription>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={clear}
+          disabled={messages.length === 1}
+          aria-label="Clear chat"
+        >
+          <Trash2 />
+        </Button>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+        <div
+          ref={listRef}
+          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1"
+        >
           {messages.map((message) => (
             <div
               key={message.id}
@@ -101,55 +90,67 @@ export function AssistantChat() {
                   <User className="size-4" />
                 )}
               </span>
-              <p
+              <div
                 className={cn(
-                  "max-w-[85%] rounded-lg px-3 py-2 text-sm whitespace-pre-line",
+                  "max-w-[85%] rounded-lg px-3 py-2",
                   message.role === "assistant"
-                    ? "bg-muted text-foreground"
-                    : "bg-primary text-primary-foreground",
+                    ? message.isError
+                      ? "bg-destructive/10 text-destructive"
+                      : "bg-muted text-foreground"
+                    : "bg-primary text-sm text-primary-foreground",
                 )}
               >
-                {message.text}
-              </p>
+                {message.role === "assistant" ? (
+                  <MarkdownText text={message.text} />
+                ) : (
+                  <p className="whitespace-pre-line">{message.text}</p>
+                )}
+              </div>
             </div>
           ))}
           {isLoading ? (
-            <p className="text-xs text-muted-foreground">စဉ်းစားနေသည်…</p>
-          ) : null}
-          {error ? (
-            <p className="text-xs text-destructive">{apiErrorMessage(error)}</p>
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+              စဉ်းစားနေသည်…
+            </p>
           ) : null}
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {SUGGESTIONS.map((suggestion) => (
-            <button
-              key={suggestion}
-              type="button"
-              onClick={() => void send(suggestion)}
-              className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted"
-            >
-              {suggestion}
-            </button>
-          ))}
-        </div>
+        {messages.length === 1 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {SUGGESTIONS.map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                onClick={() => void send(suggestion)}
+                className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted"
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
-        <form onSubmit={onSubmit} className="flex items-center gap-2">
-          <Input
+        <div className="flex items-end gap-2">
+          <textarea
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="မေးခွန်း ရေးပါ…"
+            onKeyDown={onKeyDown}
+            rows={1}
+            placeholder="မေးခွန်း ရေးပါ… (Shift+Enter = လိုင်းအသစ်)"
             aria-label="Assistant question"
+            className="max-h-24 min-h-10 w-full resize-none rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
           />
           <Button
-            type="submit"
+            type="button"
             size="icon"
+            onClick={submit}
             disabled={isLoading || !input.trim()}
             aria-label="Send"
           >
             <SendHorizontal />
           </Button>
-        </form>
+        </div>
       </CardContent>
     </Card>
   );
