@@ -23,13 +23,23 @@ export function AssistantChatWidget() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const listRef = useRef<HTMLDivElement | null>(null);
-  const { messages, send, clear, isLoading } = useAssistantChat();
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const { messages, send, clear, isLoading } = useAssistantChat({
+    storageKey: "assistant-chat-widget",
+  });
 
   useEffect(() => {
     if (!open) return;
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [messages, isLoading, open]);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 96)}px`;
+  }, [input, open]);
 
   const submit = () => {
     const value = input;
@@ -81,6 +91,7 @@ export function AssistantChatWidget() {
 
           <div
             ref={listRef}
+            aria-live="polite"
             className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3"
           >
             {messages.map((message) => (
@@ -116,7 +127,14 @@ export function AssistantChatWidget() {
                   )}
                 >
                   {message.role === "assistant" ? (
-                    <MarkdownText text={message.text} />
+                    <>
+                      <MarkdownText text={message.text} />
+                      {message.isFallback ? (
+                        <p className="mt-1 text-[10px] text-muted-foreground">
+                          Gemini မရနိုင်သဖြင့် ဒေတာ assistant ဖြင့် ဖြေထားသည်
+                        </p>
+                      ) : null}
+                    </>
                   ) : (
                     <p className="whitespace-pre-line">{message.text}</p>
                   )}
@@ -148,6 +166,7 @@ export function AssistantChatWidget() {
             ) : null}
             <div className="flex items-end gap-2">
               <textarea
+                ref={textareaRef}
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={onKeyDown}

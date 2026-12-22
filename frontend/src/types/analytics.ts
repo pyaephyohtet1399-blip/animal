@@ -77,6 +77,36 @@ export interface ForecastResponse {
   forecast: ForecastPoint[];
 }
 
+export interface CompareMetricDelta {
+  value: number;
+  percent: number | null;
+}
+
+export interface CompareChange {
+  from: string;
+  to: string;
+  delta: Record<string, CompareMetricDelta>;
+}
+
+export interface ComparePeriod {
+  period: string;
+  surveys: number;
+  villages: number;
+  big: number;
+  small: number;
+  poultry: number;
+  breeding: number;
+  total: number;
+}
+
+export interface CompareResponse {
+  granularity: TrendGranularity;
+  series: ComparePeriod[];
+  changes: CompareChange[];
+  hasComparisonData: boolean;
+  note: string | null;
+}
+
 export interface AssistantLocation {
   level: string;
   code: string;

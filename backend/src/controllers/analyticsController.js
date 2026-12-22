@@ -34,8 +34,7 @@ const trends = async (req, res, next) => {
   }
 };
 
-const forecast = async (req, res, next) => {
-  try {
+const forecast = async (req, res, next) => {  try {
     const granularity = req.query.granularity || 'month';
     if (!GRANULARITIES.includes(granularity)) {
       throw new ApiError(422, 'granularity must be day, month or year', 'validation_error');
@@ -55,4 +54,17 @@ const forecast = async (req, res, next) => {
   }
 };
 
-module.exports = { anomalies, riskMap, trends, forecast };
+const compare = async (req, res, next) => {
+  try {
+    const granularity = req.query.granularity || 'year';
+    if (!GRANULARITIES.includes(granularity)) {
+      throw new ApiError(422, 'granularity must be day, month or year', 'validation_error');
+    }
+    const data = await analyticsService.comparePeriods(req.user, { granularity });
+    return res.json({ data });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+module.exports = { anomalies, riskMap, trends, forecast, compare };

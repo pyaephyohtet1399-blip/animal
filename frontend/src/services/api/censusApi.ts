@@ -30,6 +30,7 @@ import type {
   AnomalyResponse,
   AssistantChatReply,
   AssistantChatTurn,
+  CompareResponse,
   ForecastMetric,
   ForecastResponse,
   RiskMapResponse,
@@ -324,6 +325,12 @@ export const censusApi = createApi({
       providesTags: ["Analytics"],
     }),
 
+    getCompare: build.query<CompareResponse, TrendGranularity>({
+      query: (granularity) => `analytics/compare?granularity=${granularity}`,
+      transformResponse: (response: { data: CompareResponse }) => response.data,
+      providesTags: ["Analytics"],
+    }),
+
     askAssistant: build.mutation<
       AssistantChatReply,
       { message: string; history: AssistantChatTurn[] }
@@ -366,6 +373,7 @@ const {
   useGetAnomaliesQuery,
   useGetTrendsQuery,
   useGetForecastQuery,
+  useGetCompareQuery,
   useAskAssistantMutation,
   useAskLocalAssistantMutation,
 } = censusApi;
@@ -385,6 +393,7 @@ export {
   useGetAnomaliesQuery,
   useGetTrendsQuery,
   useGetForecastQuery,
+  useGetCompareQuery,
   useAskAssistantMutation,
   useAskLocalAssistantMutation,
 };

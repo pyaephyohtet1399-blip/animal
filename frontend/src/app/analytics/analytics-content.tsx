@@ -34,6 +34,7 @@ import { Select } from "@/components/ui/select";
 import { apiErrorMessage } from "@/services/api/api-error";
 import {
   useGetAnomaliesQuery,
+  useGetCompareQuery,
   useGetForecastQuery,
   useGetRiskMapQuery,
 } from "@/services/api/censusApi";
@@ -78,6 +79,7 @@ export function AnalyticsContent() {
     months: 6,
     metric,
   });
+  const { data: compare } = useGetCompareQuery(granularity);
 
   const chartData = useMemo(() => {
     if (!forecast) return [];
@@ -168,6 +170,53 @@ export function AnalyticsContent() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>ကာလချင်း နှိုင်းယှဉ်ချက်</CardTitle>
+            <CardDescription>
+              ယခင်ကာလနှင့် ယခုကာလ ကောင်ရေ တိုး/လျော့ (လက်ရှိ ခွဲခြမ်းစိတ်ဖြေးမှု: {granularity})
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {compare?.changes.length ? (
+              compare.changes.map((change) => {
+                const total = change.delta.total;
+                const up = (total?.value ?? 0) >= 0;
+                return (
+                  <div key={`${change.from}-${change.to}`}>
+                    <p className="text-sm font-medium">
+                      {change.from} → {change.to}
+                    </p>
+                    <div className="mt-1 flex flex-wrap gap-2 text-xs">
+                      <Badge variant={up ? "success" : "destructive"}>
+                        {up ? "▲ တိုး" : "▼ လျော့"} {total?.value ?? 0}
+                        {total?.percent != null ? ` (${total.percent}%)` : ""}
+                      </Badge>
+                      <Badge variant="outline">
+                        အိမ်ထောင်စု {(change.delta.surveys?.value ?? 0) >= 0 ? "+" : ""}
+                        {change.delta.surveys?.value ?? 0}
+                      </Badge>
+                      <Badge variant="outline">
+                        နွား/ကျွဲ {(change.delta.big?.value ?? 0) >= 0 ? "+" : ""}
+                        {change.delta.big?.value ?? 0}
+                      </Badge>
+                      <Badge variant="outline">
+                        ကြက်/ဘဲ {(change.delta.poultry?.value ?? 0) >= 0 ? "+" : ""}
+                        {change.delta.poultry?.value ?? 0}
+                      </Badge>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {compare?.note ??
+                  "နှိုင်းယှဉ်ရန် ကာလ ၂ ခု မလုံလောက်သေးပါ။ ယခင်နှစ် စာရင်းများ ရှိမှ တိုး/လျော့ ပြမည်။"}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader className="gap-3">
             <div className="flex flex-wrap items-start justify-between gap-3">

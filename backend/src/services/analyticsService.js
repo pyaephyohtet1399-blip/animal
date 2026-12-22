@@ -225,9 +225,7 @@ const shiftPeriod = (period, offset, granularity) => {
   return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
 };
 
-const FORECAST_METRICS = ['total', 'big', 'small', 'poultry', 'breeding'];
-
-const forecast = async (user, { granularity = 'month', months = 6, metric = 'total' } = {}) => {
+const FORECAST_METRICS = ['total', 'big', 'small', 'poultry', 'breeding'];const forecast = async (user, { granularity = 'month', months = 6, metric = 'total' } = {}) => {
   const { series } = await trends(user, granularity);
   if (!series.length) {
     return { method: 'insufficient_data', granularity, metric, history: [], forecast: [] };
@@ -285,4 +283,88 @@ const forecast = async (user, { granularity = 'month', months = 6, metric = 'tot
   };
 };
 
-module.exports = { anomalies, riskMap, trends, forecast, FORECAST_METRICS };
+const COMPARE_METRICS = ['surveys', 'villages', 'big', 'small', 'poultry', 'breeding', 'total'];
+
+const comparePipeline = (match, granularity) => [
+  { $match: match },
+  {
+    $group: {
+      _id: {
+        $dateToString: {
+          format: granularity === 'year' ? '%Y' : '%Y-%m',
+          date: '$createdAt'
+        }
+      },
+      surveys: { $sum: 1 },
+      villages: { $addToSet: '$wvCode' },
+      big: { $sum: { $sum: '$bigAnimals.count' } },
+      small: { $sum: { $sum: '$smallAnimals.count' } },
+      poultry: { $sum: { $sum: '$poultry.count' } },
+      breeding: { $sum: { $sum: '$breedingAnimals.count' } }
+    }
+  },
+  { $sort: { _id: 1 } },
+  {
+    $project: {
+      _id: 0,
+      period: '$_id',
+      surveys: 1,
+      villages: { $size: '$villages' },
+      big: 1,
+      small: 1,
+      poultry: 1,
+      breeding: 1,
+      total: { $add: ['$big', '$small', '$poultry', '$breeding'] }
+    }
+  }
+];
+
+/**
+ * Period-over-period comparison (e.g. 2025 vs 2026): counts per period plus
+ * signed deltas and percentages. Decreases are negative; a zero base yields a
+ * null percentage instead of a fake 100%.
+ */
+const comparePeriods = async (user, { granularity = 'year' } = {}) => {
+  const match = { deletedAt: null, ...buildSurveyScope(user) };
+  const series = await Survey.aggregate(comparePipeline(match, granularity))
+    .allowDiskUse(true)
+    .exec();
+
+  const changes = [];
+  for (let i = 1; i < series.length; i += 1) {
+    const previous = series[i - 1];
+    const current = series[i];
+    const delta = {};
+    for (const metric of COMPARE_METRICS) {
+      const before = Number(previous[metric] || 0);
+      const after = Number(current[metric] || 0);
+      const difference = after - before;
+      delta[metric] = {
+        value: difference,
+        percent: before ? Number(((difference / before) * 100).toFixed(1)) : null
+      };
+    }
+    changes.push({ from: previous.period, to: current.period, delta });
+  }
+
+  return {
+    granularity,
+    series,
+    changes,
+    hasComparisonData: series.length > 1,
+    note:
+      series.length > 1
+        ? null
+        : 'နှိုင်းယှဉ်ရန် ကာလ ၂ ခုကျော် ဒေတာ မလုံလောက်သေးပါ။'
+  };
+};
+
+module.exports = {
+  anomalies,
+  riskMap,
+  trends,
+  forecast,
+  comparePeriods,
+  FORECAST_METRICS,
+  COMPARE_METRICS
+};

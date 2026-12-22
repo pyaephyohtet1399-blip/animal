@@ -102,6 +102,45 @@ const getClient = () => {
 };
 
 /**
+ * Map raw Gemini SDK failures to API errors the frontend can understand.
+ * The frontend falls back to the deterministic Burmese assistant on 503.
+ */
+const mapGeminiError = (error) => {
+  if (error instanceof ApiError) return error;
+  const text = error?.message ?? '';
+
+  if (/User location is not supported|FAILED_PRECONDITION/i.test(text)) {
+    return new ApiError(
+      503,
+      'Gemini API is not available from this location (regional restriction). Use a supported network or another provider.',
+      'dependency_unavailable'
+    );
+  }
+  if (/API key not valid|API_KEY_INVALID|invalid api key/i.test(text)) {
+    return new ApiError(
+      503,
+      'GEMINI_API_KEY is invalid or expired',
+      'dependency_unavailable'
+    );
+  }
+  if (/RESOURCE_EXHAUSTED|\b429\b|quota/i.test(text)) {
+    return new ApiError(
+      429,
+      'Gemini rate limit reached. Please try again in a moment.',
+      'rate_limited'
+    );
+  }
+  if (/timeout|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|fetch failed|network/i.test(text)) {
+    return new ApiError(
+      503,
+      'Could not reach the Gemini API. Check the server network connection.',
+      'dependency_unavailable'
+    );
+  }
+  return error;
+};
+
+/**
  * Runs a Gemini function-calling loop:
  * user message -> model -> record_detection -> local handler -> model -> reply.
  */
@@ -122,15 +161,7 @@ const detect = async (message) => {
         }
       });
     } catch (error) {
-      const message = error?.message ?? '';
-      if (/User location is not supported|FAILED_PRECONDITION/i.test(message)) {
-        throw new ApiError(
-          503,
-          'Gemini API is not available from this location (regional restriction). Use a supported network or another provider.',
-          'dependency_unavailable'
-        );
-      }
-      throw error;
+      throw mapGeminiError(error);
     }
 
     const functionCalls = response.functionCalls ?? [];
@@ -171,14 +202,21 @@ const detect = async (message) => {
 
 const CHAT_SYSTEM_INSTRUCTION = `You are the AI assistant of a livestock census system in Meiktila District, Myanmar.
 
-Rules:
-- For ANY question about project data (households, villages, animals, breeds, statistics, rankings), ALWAYS call the matching function first. Never invent or guess numbers.
-- If a function returns empty data or zero, say clearly that the data is not available in the database.
-- Use the conversation history to resolve references like "အဲဒီရွာ", "အရင်ရွာ", "that village", "အဲဒါ".
-- You may explain general animal knowledge (for example the difference between cattle and buffalo), but clearly separate it from database facts, e.g. start with "အထွေထွေဗဟုသုတအနေနဲ့ —".
-- Answer in the user's language (Burmese by default, English if asked).
-- Keep answers concise and well structured; short markdown lists or tables are welcome.
-- Do not expose raw queries, collection names or internal tool names to the user.`;
+Data rules:
+- For ANY question about project data (households, villages, animals, breeds, statistics, rankings, comparisons, averages), ALWAYS call the matching function first. Never invent, estimate or guess numbers.
+- If a function returns empty data, zero, or an "unresolved" place name, say clearly that the data is not available in the database (or ask which village/township the user means). Do not answer for a different place.
+- Put numbers from tool results in the answer exactly as returned; you may round only when you say so.
+- The user only sees data allowed by their role scope; do not mention scope codes, collection names, raw queries or internal tool names.
+
+Conversation:
+- Use the conversation history to resolve references like "အဲဒီရွာ", "အရင်ရွာ", "အဲဒါ", "that village". If the reference is unclear, ask a short clarifying question.
+- Remember the place, animal and period discussed earlier in the session and reuse them for follow-up questions.
+
+Language and style:
+- Answer in the user's language (Burmese by default, English if they write English).
+- Be concise but complete. Use short markdown lists or tables when comparing several values.
+- You may explain general animal knowledge (for example the difference between cattle and buffalo) but clearly separate it from database facts, e.g. start with "အထွေထွေဗဟုသုတအနေနဲ့ —".
+- If the question is not about this project, answer it briefly as a general assistant.`;
 
 /**
  * Gemini expects the function response payload to be a JSON object; tool
@@ -189,15 +227,29 @@ const toFunctionResponse = (result) => {
   return { result };
 };
 
+/**
+ * History arrives from the client as [{ role, text }]. Keep only valid turns,
+ * merge consecutive same-role turns (Gemini requires alternating roles) and
+ * cap the total so the prompt stays small.
+ */
 const normalizeHistory = (history) => {
   if (!Array.isArray(history)) return [];
-  return history
+  const turns = [];
+  history
     .filter((item) => item && typeof item.text === 'string' && item.text.trim())
     .slice(-MAX_HISTORY_TURNS)
-    .map((item) => ({
-      role: item.role === 'assistant' || item.role === 'model' ? 'model' : 'user',
-      parts: [{ text: item.text.trim().slice(0, 2000) }]
-    }));
+    .forEach((item) => {
+      const role = item.role === 'assistant' || item.role === 'model' ? 'model' : 'user';
+      const text = item.text.trim().slice(0, 2000);
+      const last = turns[turns.length - 1];
+      if (last && last.role === role) {
+        last.parts[0].text += `\n\n${text}`;
+      } else {
+        turns.push({ role, parts: [{ text }] });
+      }
+    });
+  while (turns.length && turns[0].role === 'model') turns.shift();
+  return turns;
 };
 
 /**
@@ -206,11 +258,17 @@ const normalizeHistory = (history) => {
  */
 const chat = async (user, message, history = []) => {
   const ai = getClient();
-  const contents = [
-    ...normalizeHistory(history),
-    { role: 'user', parts: [{ text: message }] }
-  ];
+  const contents = normalizeHistory(history);
+  const lastTurn = contents[contents.length - 1];
+  if (lastTurn && lastTurn.role === 'user') {
+    lastTurn.parts[0].text += `\n\n${message}`;
+  } else {
+    contents.push({ role: 'user', parts: [{ text: message }] });
+  }
   const toolCalls = [];
+  const systemInstruction = `${CHAT_SYSTEM_INSTRUCTION}\n\nCurrent date: ${new Date()
+    .toISOString()
+    .slice(0, 10)}`;
 
   for (let round = 0; round < MAX_CHAT_ROUNDS; round += 1) {
     let response;
@@ -219,7 +277,7 @@ const chat = async (user, message, history = []) => {
         model: MODEL,
         contents,
         config: {
-          systemInstruction: CHAT_SYSTEM_INSTRUCTION,
+          systemInstruction,
           tools: [
             {
               functionDeclarations: [
@@ -231,15 +289,7 @@ const chat = async (user, message, history = []) => {
         }
       });
     } catch (error) {
-      const text = error?.message ?? '';
-      if (/User location is not supported|FAILED_PRECONDITION/i.test(text)) {
-        throw new ApiError(
-          503,
-          'Gemini API is not available from this location (regional restriction). Use a supported network or another provider.',
-          'dependency_unavailable'
-        );
-      }
-      throw error;
+      throw mapGeminiError(error);
     }
 
     const functionCalls = response.functionCalls ?? [];
@@ -281,6 +331,8 @@ const chat = async (user, message, history = []) => {
 module.exports = {
   detect,
   chat,
+  mapGeminiError,
+  normalizeHistory,
   recordDetectionHandler,
   recordDetectionDeclaration,
   listDetections,

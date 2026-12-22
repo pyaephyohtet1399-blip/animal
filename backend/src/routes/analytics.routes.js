@@ -7,5 +7,6 @@ router.get('/anomalies', analyticsController.anomalies);
 router.get('/risk-map', analyticsController.riskMap);
 router.get('/trends', analyticsController.trends);
 router.get('/forecast', analyticsController.forecast);
+router.get('/compare', analyticsController.compare);
 
 module.exports = router;
