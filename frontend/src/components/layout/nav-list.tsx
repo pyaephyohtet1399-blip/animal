@@ -30,6 +30,8 @@ export function NavList({ variant }: NavListProps) {
   const pathname = usePathname();
   const isSidebar = variant === "sidebar";
   const padding = isSidebar ? "px-3 py-2" : "px-2 py-1.5";
+  // Same row height for one-line (English) and two-line (Burmese) labels.
+  const rowHeight = isSidebar ? "min-h-14" : "";
 
   return (
     <nav
@@ -50,7 +52,7 @@ export function NavList({ variant }: NavListProps) {
                     <span
                       aria-disabled="true"
                       title="Not available yet"
-                      className={cn(ITEM_BASE, padding, "cursor-not-allowed text-muted-foreground")}
+                      className={cn(ITEM_BASE, padding, rowHeight, "cursor-not-allowed text-muted-foreground")}
                     >
                       <Icon aria-hidden />
                       <span className={cn(isSidebar && "flex-1")}>{item.label}</span>
@@ -74,6 +76,7 @@ export function NavList({ variant }: NavListProps) {
                     className={cn(
                       ITEM_BASE,
                       padding,
+                      rowHeight,
                       isActive
                         ? "bg-secondary text-secondary-foreground"
                         : "text-foreground hover:bg-muted",
