@@ -15,6 +15,9 @@ const {
 const LOCK_MAX_FAILS = 5;
 const LOCK_TTL_SECONDS = 900;
 
+/** Testing switch: set LOGIN_LOCKOUT_ENABLED=false to disable the account lockout. */
+const lockoutEnabled = () => process.env.LOGIN_LOCKOUT_ENABLED !== 'false';
+
 const normalizeLoginCode = (value) => String(value).trim().toUpperCase();
 
 const lockKey = (loginCode) => `lock:${loginCode}`;
@@ -26,6 +29,7 @@ const writeAudit = (entry) => {
 };
 
 const isLocked = async (redis, loginCode) => {
+  if (!lockoutEnabled()) return { locked: false };
   const fails = await redis.get(lockKey(loginCode));
   const count = Number(fails || 0);
   if (count < LOCK_MAX_FAILS) return { locked: false };
@@ -34,6 +38,7 @@ const isLocked = async (redis, loginCode) => {
 };
 
 const recordFailedAttempt = async (redis, loginCode) => {
+  if (!lockoutEnabled()) return 0;
   const key = lockKey(loginCode);
   const count = await redis.incr(key);
   if (count === 1 || count >= LOCK_MAX_FAILS) {
