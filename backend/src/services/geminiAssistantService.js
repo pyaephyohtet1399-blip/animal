@@ -2,6 +2,7 @@ const { GoogleGenAI, Type } = require('@google/genai');
 
 const ApiError = require('../utils/apiError');
 const livestockTools = require('./livestockTools');
+const assistantService = require('./assistantService');
 
 const MODEL = 'gemini-2.5-flash';
 const MAX_TOOL_ROUNDS = 3;
@@ -204,6 +205,13 @@ const CHAT_SYSTEM_INSTRUCTION = `You are the AI assistant of a livestock census 
 
 Data rules:
 - For ANY question about project data (households, villages, animals, breeds, statistics, rankings, comparisons, averages), ALWAYS call the matching function first. Never invent, estimate or guess numbers.
+- Pick the MOST SPECIFIC tool:
+  - "ဘယ်ရွာက အများဆုံး" (which village has the most) → getVillageWithHighestAnimalCount; for chickens/ducks → getVillageWithHighestPoultryCount.
+  - "အကျဉ်းချုပ် / စုစုပေါင်း" (summary or totals) → getLivestockStatistics.
+  - "ဘယ်နှရွာ" village counts per township → getVillageCountByTownship.
+  - "အိမ်ထောင်စု" per village → getHouseholdCountByVillage.
+  - "မျိုးအမည် / အမျိုးအစားတွေ" breeds → getAnimalBreedDetails.
+  - one village's animals or comparisons → getAnimalCountByVillage (or getAnimalCountByTownship for townships).
 - If a function returns empty data, zero, or an "unresolved" place name, say clearly that the data is not available in the database (or ask which village/township the user means). Do not answer for a different place.
 - Put numbers from tool results in the answer exactly as returned; you may round only when you say so.
 - The user only sees data allowed by their role scope; do not mention scope codes, collection names, raw queries or internal tool names.
@@ -252,11 +260,106 @@ const normalizeHistory = (history) => {
   return turns;
 };
 
+/** Questions that can be answered from the census database. */
+const DATA_HINTS =
+  /စာရင်း|ကျေးရွာ|ကျေးရွာအုပ်စု|မြို့နယ်|အိမ်ထောင်စု|ခန့်မှန်|အန္တရာယ်|ထူးဆန်း|အများဆုံး|အမြင့်ဆုံး|ပျမ်းမျှ|ဘယ်နှ|ဘယ်ရွာ|နှိုင်းယှဉ်|survey|village|township|household|animal|forecast|risk|anomaly|compare|average|how many|which/i;
+
+const looksLikeDataQuestion = (message) =>
+  DATA_HINTS.test(message) || Boolean(assistantService.detectAnimal(message));
+
+/**
+ * Calls the team's Gemini proxy (works from regions where the Gemini API is
+ * blocked). The proxy is prompt-in / text-out, so verified database results
+ * are injected into the prompt instead of using function calling.
+ */
+const proxyChat = async (message, history, dataContext) => {
+  const base = String(process.env.GEMINI_PROXY_URL || '').replace(/\/$/, '');
+  const endpoint = base.endsWith('/api/gemini-proxy') ? base : `${base}/api/gemini-proxy`;
+
+  const historyText = (Array.isArray(history) ? history : [])
+    .filter((item) => item && typeof item.text === 'string' && item.text.trim())
+    .slice(-MAX_HISTORY_TURNS)
+    .map((item) => `${item.role === 'assistant' ? 'Assistant' : 'User'}: ${item.text.trim()}`)
+    .join('\n');
+
+  const prompt = [
+    'You are a helpful AI assistant for a livestock census system in Meiktila District, Myanmar.',
+    'Rules:',
+    '- Answer in the language of the user (Burmese by default, English if asked).',
+    '- NEVER invent database numbers. If a verified database result is provided below, use it exactly and do not contradict it.',
+    '- If the question is about census data and no verified result is provided, say the data could not be checked instead of guessing.',
+    '- General knowledge questions (e.g. difference between cattle and buffalo) are welcome; clearly mark them as general knowledge.',
+    '- Keep answers concise and use markdown lists/tables when helpful.',
+    historyText ? `Conversation so far:\n${historyText}` : '',
+    dataContext
+      ? `Verified database result for the current question (JSON):\n${JSON.stringify(dataContext)}`
+      : ''
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message,
+        feature: 'livestock-census',
+        customInstructions: prompt
+      }),
+      signal: AbortSignal.timeout(45000)
+    });
+  } catch (error) {
+    throw new ApiError(
+      503,
+      `Gemini proxy unreachable: ${error.message}`,
+      'dependency_unavailable'
+    );
+  }
+
+  if (!response.ok) {
+    throw new ApiError(503, `Gemini proxy error (${response.status})`, 'dependency_unavailable');
+  }
+
+  const body = await response.json();
+  const reply = body?.reply ?? body?.data?.reply;
+  if (!reply) {
+    throw new ApiError(503, 'Gemini proxy returned no reply', 'dependency_unavailable');
+  }
+
+  return {
+    reply,
+    toolCalls: dataContext
+      ? [{ name: 'localDatabaseQuery', args: { intent: dataContext.intent }, ok: true }]
+      : [],
+    provider: 'gemini-proxy'
+  };
+};
+
 /**
  * Conversational assistant with database tool-calling and per-session history.
  * `history` is [{ role: 'user'|'assistant', text }] from the client.
  */
 const chat = async (user, message, history = []) => {
+  if (process.env.GEMINI_PROXY_URL) {
+    let dataContext = null;
+    if (looksLikeDataQuestion(message)) {
+      try {
+        const local = await assistantService.query(user, message);
+        dataContext = {
+          intent: local.intent,
+          answer: local.answer,
+          entities: local.entities,
+          data: local.data
+        };
+      } catch {
+        dataContext = null;
+      }
+    }
+    return proxyChat(message, history, dataContext);
+  }
+
   const ai = getClient();
   const contents = normalizeHistory(history);
   const lastTurn = contents[contents.length - 1];
@@ -340,5 +443,6 @@ module.exports = {
   SYSTEM_INSTRUCTION,
   CHAT_SYSTEM_INSTRUCTION,
   MIN_CONFIDENCE,
-  MODEL
+  MODEL,
+  proxyChat
 };

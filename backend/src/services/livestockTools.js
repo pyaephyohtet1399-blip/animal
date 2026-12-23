@@ -695,7 +695,7 @@ const declarations = [
   },
   {
     name: 'getVillageWithHighestAnimalCount',
-    description: 'Rank villages by total animal count. Use order=lowest for the smallest.',
+    description: 'Use when the user asks which village has the MOST (or fewest) animals overall ("တိရစ္ဆာန် အများဆုံး ရွာက ဘယ်ရွာလဲ"). Ranks villages by total animal count. Use order=lowest for the smallest.',
     parameters: {
       type: Type.OBJECT,
       properties: { limit: num('How many villages, default 5'), order: orderParam }
@@ -704,7 +704,7 @@ const declarations = [
   {
     name: 'getVillageWithHighestPoultryCount',
     description:
-      'Rank villages by poultry (chicken/duck) count. Use order=lowest for the smallest.',
+      'Use when the user asks which village has the MOST (or fewest) chickens/ducks/poultry ("ကြက် အများဆုံး ရွာက ဘယ်ရွာလဲ"). Ranks villages by poultry (chicken/duck) count. Use order=lowest for the smallest.',
     parameters: {
       type: Type.OBJECT,
       properties: { limit: num('How many villages, default 5'), order: orderParam }
@@ -736,7 +736,7 @@ const declarations = [
   {
     name: 'getLivestockStatistics',
     description:
-      'Overall statistics: households, villages with records, animal totals by species, shares and averages per household.',
+      'Use for OVERALL summaries only ("အကျဉ်းချုပ်ပြပါ", "စုစုပေါင်း ဘယ်လောက်လဲ"): households, villages with records, animal totals by species, shares and averages per household. Do NOT use it for ranking questions such as "which village has the most...".',
     parameters: {
       type: Type.OBJECT,
       properties: {
