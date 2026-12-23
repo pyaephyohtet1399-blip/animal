@@ -2,6 +2,7 @@ const dns = require('dns');
 const mongoose = require('mongoose');
 const { loadEnv } = require('./config/env');
 const logger = require('./utils/logger');
+const { startKeepAliveJob, stopKeepAliveJob } = require('./jobs/keepAliveJob');
 
 // Prefer IPv4 records: on networks without working IPv6 (common on Windows +
 // VPN), Node's default verbatim order makes outbound HTTPS (e.g. the Gemini
@@ -39,6 +40,7 @@ const main = async () => {
 
   const server = app.listen(env.PORT, () => {
     logger.info(`Server listening on port ${env.PORT}`, { env: env.NODE_ENV });
+    startKeepAliveJob();
     if (process.send) {
       process.send('ready');
     }
@@ -46,6 +48,7 @@ const main = async () => {
 
   const shutdown = (signal) => async () => {
     logger.info(`${signal} received. Starting graceful shutdown...`);
+    stopKeepAliveJob();
     const forceTimer = setTimeout(() => {
       logger.error('Forced shutdown after 30s');
       process.exit(1);

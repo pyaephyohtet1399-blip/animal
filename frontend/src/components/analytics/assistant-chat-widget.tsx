@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Bot, SendHorizontal, Trash2, User, X } from "lucide-react";
+import Image from "next/image";
+import { SendHorizontal, Trash2, User, X } from "lucide-react";
 
 import { MarkdownText } from "@/components/shared/markdown-text";
 import { Button } from "@/components/ui/button";
@@ -53,8 +54,14 @@ export function AssistantChatWidget() {
         <div className="flex h-[480px] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl">
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
             <div className="flex items-center gap-2">
-              <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                <Bot className="size-4" />
+              <span className="flex size-8 items-center justify-center overflow-hidden rounded-full">
+                <Image
+                  src="/ai-analytics.png"
+                  alt=""
+                  width={32}
+                  height={32}
+                  className="size-full object-cover"
+                />
               </span>
               <div>
                 <p className="text-sm font-semibold">AI Assistant</p>
@@ -70,14 +77,6 @@ export function AssistantChatWidget() {
                 aria-label="Clear chat"
               >
                 <Trash2 />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setOpen(false)}
-                aria-label="Close assistant"
-              >
-                <X />
               </Button>
             </div>
           </div>
@@ -97,14 +96,20 @@ export function AssistantChatWidget() {
               >
                 <span
                   className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-full",
+                    "flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full",
                     message.role === "assistant"
                       ? "bg-secondary text-secondary-foreground"
                       : "bg-primary text-primary-foreground",
                   )}
                 >
                   {message.role === "assistant" ? (
-                    <Bot className="size-3.5" />
+                    <Image
+                      src="/ai-analytics.png"
+                      alt=""
+                      width={24}
+                      height={24}
+                      className="size-full object-cover"
+                    />
                   ) : (
                     <User className="size-3.5" />
                   )}
@@ -169,14 +174,32 @@ export function AssistantChatWidget() {
         </div>
       ) : null}
 
-      <Button
-        size="icon"
-        className="size-12 rounded-full bg-gradient-to-br from-primary to-primary/80 shadow-lg shadow-primary/25 ring-1 ring-white/20 transition-transform hover:scale-105 active:scale-95"
-        onClick={() => setOpen((value) => !value)}
-        aria-label={open ? "Close AI assistant" : "Open AI assistant"}
-      >
-        {open ? <X className="size-5" /> : <Bot className="size-5" />}
-      </Button>
+      <div className="group relative flex items-center">
+        {!open ? (
+          <span className="pointer-events-none absolute right-full mr-3 rounded-lg border border-border bg-card px-3 py-1.5 text-xs whitespace-nowrap text-foreground opacity-0 shadow-md transition-opacity duration-200 group-hover:opacity-100">
+            AI chatbox မှာ မေးမြန်းနိုင်ပါတယ်
+          </span>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-label={open ? "Close AI assistant" : "Open AI assistant"}
+          className="relative flex size-12 items-center justify-center overflow-hidden rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95"
+        >
+          <Image
+            src="/ai-analytics.png"
+            alt="AI Assistant"
+            width={48}
+            height={48}
+            className="size-full object-cover"
+          />
+          {open ? (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-white">
+              <X className="size-5" />
+            </span>
+          ) : null}
+        </button>
+      </div>
     </div>
   );
 }
