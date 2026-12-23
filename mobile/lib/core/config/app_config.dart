@@ -1,11 +1,12 @@
 class AppConfig {
   AppConfig._();
 
-  /// Android emulator reaches the host machine via 10.0.2.2.
-  /// Real devices: `flutter run --dart-define=API_BASE_URL=http://192.168.1.10:3100/api/v1`
+  /// Render deployment is the default; override for local/LAN servers:
+  /// `flutter run --dart-define=API_BASE_URL=http://192.168.1.10:3100/api/v1`
+  /// (Android emulator reaches the host machine via 10.0.2.2.)
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://192.168.1.4:3100/api/v1',
+    defaultValue: 'https://animal-x5fc.onrender.com/api/v1',
   );
 
   static const String appVersion = '1.0.0';
