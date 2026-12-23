@@ -206,6 +206,7 @@ const CHAT_SYSTEM_INSTRUCTION = `You are the AI assistant of a livestock census 
 
 Data rules:
 - For ANY question about project data (households, villages, animals, breeds, statistics, rankings, comparisons, averages), ALWAYS call the matching function first. Never invent, estimate or guess numbers.
+- Exception: if the router hint below already contains a verified local database answer, treat its numbers as database facts and answer from them directly; do not replace them with different numbers.
 - Pick the MOST SPECIFIC tool:
   - "ဘယ်ရွာက အများဆုံး" (which village has the most) → getVillageWithHighestAnimalCount; for chickens/ducks → getVillageWithHighestPoultryCount.
   - "အကျဉ်းချုပ် / စုစုပေါင်း" (summary or totals) → getLivestockStatistics.
