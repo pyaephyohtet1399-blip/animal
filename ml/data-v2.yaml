@@ -1,0 +1,15 @@
+path: datasets/animal-detector-v2
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: cattle
+  1: buffalo
+  2: goat
+  3: sheep
+  4: pig
+  5: chicken
+  6: duck
+  7: horse
+  8: dog

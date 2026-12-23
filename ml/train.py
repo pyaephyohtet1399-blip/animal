@@ -21,14 +21,29 @@ SPLITS = ('train', 'val', 'test')
 IMAGE_EXTS = {'.jpg', '.jpeg', '.png', '.webp', '.bmp'}
 
 
-def dry_run() -> int:
+def _dataset_dir(data_path: Path) -> Path:
+    """Reads the `path:` entry of a data yaml (relative to ml/ if not absolute)."""
+    if data_path.exists():
+        for line in data_path.read_text(encoding='utf-8').splitlines():
+            stripped = line.strip()
+            if stripped.startswith('path:'):
+                value = stripped.split(':', 1)[1].strip()
+                candidate = Path(value)
+                return candidate if candidate.is_absolute() else ROOT / candidate
+    return DATASET
+
+
+def dry_run(data_path: Path) -> int:
+    dataset = _dataset_dir(data_path)
+    names = _class_names(data_path)
+    max_class = max(names) if names else 6
     problems = 0
     total_images = 0
     total_labels = 0
     class_counts = Counter()
     for split in SPLITS:
-        image_dir = DATASET / 'images' / split
-        label_dir = DATASET / 'labels' / split
+        image_dir = dataset / 'images' / split
+        label_dir = dataset / 'labels' / split
         images = {p.stem: p for p in image_dir.glob('*') if p.suffix.lower() in IMAGE_EXTS} if image_dir.exists() else {}
         labels = {p.stem: p for p in label_dir.glob('*.txt')} if label_dir.exists() else {}
         orphans = set(labels) - set(images)
@@ -57,8 +72,8 @@ def dry_run() -> int:
                     print(f'[{split}] {path.name}:{line_no} not numeric')
                     problems += 1
                     continue
-                if not 0 <= class_id <= 6:
-                    print(f'[{split}] {path.name}:{line_no} class id {class_id} outside 0-6')
+                if not 0 <= class_id <= max_class:
+                    print(f'[{split}] {path.name}:{line_no} class id {class_id} outside 0-{max_class}')
                     problems += 1
                 if any(c < 0 or c > 1 for c in coords):
                     print(f'[{split}] {path.name}:{line_no} coordinates must be normalized 0-1')
@@ -69,7 +84,7 @@ def dry_run() -> int:
 
     print(f'total: images={total_images} boxes={total_labels}')
     if class_counts:
-        names = _class_names()
+        names = _class_names(data_path)
         for class_id in sorted(class_counts):
             print(f'  {class_id} {names.get(class_id, "?"):<8} {class_counts[class_id]}')
     if total_images < 20:
@@ -78,11 +93,11 @@ def dry_run() -> int:
     return 0 if problems == 0 else 1
 
 
-def _class_names() -> dict:
+def _class_names(data_path: Path) -> dict:
     names = {}
-    if DATA_YAML.exists():
+    if data_path.exists():
         inside = False
-        for line in DATA_YAML.read_text(encoding='utf-8').splitlines():
+        for line in data_path.read_text(encoding='utf-8').splitlines():
             if line.strip() == 'names:':
                 inside = True
                 continue
@@ -97,12 +112,13 @@ def _class_names() -> dict:
 def train(args) -> int:
     from ultralytics import YOLO
 
-    if not DATA_YAML.exists():
-        print(f'missing {DATA_YAML}')
+    data_path = Path(args.data)
+    if not data_path.exists():
+        print(f'missing {data_path}')
         return 1
     model = YOLO(args.model)
     model.train(
-        data=str(DATA_YAML),
+        data=str(data_path),
         epochs=args.epochs,
         imgsz=args.imgsz,
         batch=args.batch,
@@ -122,9 +138,10 @@ def main() -> int:
     parser.add_argument('--imgsz', type=int, default=640)
     parser.add_argument('--batch', type=int, default=16)
     parser.add_argument('--device', default='cpu', help='cpu, 0 (CUDA), mps ...')
+    parser.add_argument('--data', default=str(DATA_YAML), help='dataset yaml')
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
-    return dry_run() if args.dry_run else train(args)
+    return dry_run(Path(args.data)) if args.dry_run else train(args)
 
 
 if __name__ == '__main__':
