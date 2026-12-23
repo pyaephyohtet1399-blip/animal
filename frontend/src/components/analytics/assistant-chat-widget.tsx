@@ -8,13 +8,6 @@ import { Button } from "@/components/ui/button";
 import { useAssistantChat } from "@/hooks/use-assistant-chat";
 import { cn } from "@/lib/cn";
 
-const SUGGESTIONS = [
-  "ကြက်အကောင်ရေ အများဆုံး ရွာက ဘယ်ရွာလဲ",
-  "ဒီမြို့နယ်ရဲ့ တိရစ္ဆာန်စာရင်းကို အကျဉ်းချုပ်ပြပါ",
-  "နွားအမျိုးအစားတွေ ဘာတွေရှိလဲ",
-  "အိမ်ထောင်စု ဘယ်နှစုရှိလဲ",
-];
-
 /**
  * Floating assistant available on every authenticated page: a bottom-right
  * chat icon that opens a compact ChatGPT-style panel.
@@ -57,7 +50,7 @@ export function AssistantChatWidget() {
   return (
     <div className="fixed right-4 bottom-4 z-50 flex flex-col items-end gap-3 sm:right-6 sm:bottom-6">
       {open ? (
-        <div className="flex h-[500px] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-2xl">
+        <div className="flex h-[480px] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl">
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
             <div className="flex items-center gap-2">
               <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -150,20 +143,6 @@ export function AssistantChatWidget() {
           </div>
 
           <div className="border-t border-border px-3 py-2">
-            {messages.length === 1 ? (
-              <div className="flex flex-wrap gap-1.5 pb-2">
-                {SUGGESTIONS.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    type="button"
-                    onClick={() => void send(suggestion)}
-                    className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted"
-                  >
-                    {suggestion}
-                  </button>
-                ))}
-              </div>
-            ) : null}
             <div className="flex items-end gap-2">
               <textarea
                 ref={textareaRef}
@@ -171,9 +150,9 @@ export function AssistantChatWidget() {
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={onKeyDown}
                 rows={1}
-                placeholder="မေးခွန်း ရေးပါ… (Shift+Enter = လိုင်းအသစ်)"
+                placeholder="မေးခွန်း ရေးပါ…"
                 aria-label="Assistant question"
-                className="max-h-24 min-h-9 w-full resize-none rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
+                className="scrollbar-none max-h-24 min-h-9 w-full resize-none rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
               />
               <Button
                 type="button"
@@ -192,11 +171,11 @@ export function AssistantChatWidget() {
 
       <Button
         size="icon"
-        className="size-14 rounded-full shadow-lg"
+        className="size-12 rounded-full bg-gradient-to-br from-primary to-primary/80 shadow-lg shadow-primary/25 ring-1 ring-white/20 transition-transform hover:scale-105 active:scale-95"
         onClick={() => setOpen((value) => !value)}
         aria-label={open ? "Close AI assistant" : "Open AI assistant"}
       >
-        {open ? <X className="size-6" /> : <Bot className="size-6" />}
+        {open ? <X className="size-5" /> : <Bot className="size-5" />}
       </Button>
     </div>
   );

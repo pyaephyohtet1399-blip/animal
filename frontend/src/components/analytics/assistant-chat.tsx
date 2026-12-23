@@ -15,13 +15,6 @@ import {
 import { useAssistantChat } from "@/hooks/use-assistant-chat";
 import { cn } from "@/lib/cn";
 
-const SUGGESTIONS = [
-  "ကြက်အကောင်ရေ အများဆုံး ရွာက ဘယ်ရွာလဲ",
-  "မြို့နယ်တစ်ခုမှာ ကျေးရွာဘယ်နှစ်ရွာရှိလဲ",
-  "ပျမ်းမျှ အိမ်ထောင်စု ဘယ်လောက်ရှိလဲ",
-  "နွားအမျိုးအစားတစ်ခုချင်းစီကို ရှင်းပြပါ",
-];
-
 /** ChatGPT-style assistant card used on the AI Analytics page. */
 export function AssistantChat() {
   const [input, setInput] = useState("");
@@ -134,21 +127,6 @@ export function AssistantChat() {
           ) : null}
         </div>
 
-        {messages.length === 1 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {SUGGESTIONS.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                onClick={() => void send(suggestion)}
-                className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted"
-              >
-                {suggestion}
-              </button>
-            ))}
-          </div>
-        ) : null}
-
         <div className="flex items-end gap-2">
           <textarea
             ref={textareaRef}
@@ -156,9 +134,9 @@ export function AssistantChat() {
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={onKeyDown}
             rows={1}
-            placeholder="မေးခွန်း ရေးပါ… (Shift+Enter = လိုင်းအသစ်)"
+            placeholder="မေးခွန်း ရေးပါ…"
             aria-label="Assistant question"
-            className="max-h-24 min-h-10 w-full resize-none rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
+            className="scrollbar-none max-h-24 min-h-10 w-full resize-none rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
           />
           <Button
             type="button"
