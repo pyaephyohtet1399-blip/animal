@@ -39,3 +39,7 @@ Thumbs.db
 data/generated-passwords.csv
 *.tsbuildinfo
 next-env.d.ts
+
+# YOLO training/predict outputs
+runs/
+
