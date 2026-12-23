@@ -36,11 +36,13 @@ const Map<AnimalGroup, Map<AnimalKind, CategorySuggestion>> _suggestions = {
       candidates: [5, 6],
       defaultCategoryId: 5,
     ),
+    AnimalKind.horse: CategorySuggestion(candidates: [7], defaultCategoryId: 7),
   },
   AnimalGroup.small: {
     AnimalKind.goat: CategorySuggestion(candidates: [1], defaultCategoryId: 1),
     AnimalKind.sheep: CategorySuggestion(candidates: [2], defaultCategoryId: 2),
     AnimalKind.pig: CategorySuggestion(candidates: [3], defaultCategoryId: 3),
+    AnimalKind.dog: CategorySuggestion(candidates: [4], defaultCategoryId: 4),
   },
   AnimalGroup.poultry: {
     AnimalKind.chicken: CategorySuggestion(

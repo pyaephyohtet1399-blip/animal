@@ -102,12 +102,14 @@ void main() {
       expect(kindForCategory(AnimalGroup.big, 6), AnimalKind.buffalo);
       expect(kindForCategory(AnimalGroup.small, 2), AnimalKind.sheep);
       expect(kindForCategory(AnimalGroup.poultry, 5), AnimalKind.duck);
+      expect(kindForCategory(AnimalGroup.big, 7), AnimalKind.horse);
+      expect(kindForCategory(AnimalGroup.small, 4), AnimalKind.dog);
     });
 
     test('returns null for categories without a detector class', () {
-      expect(kindForCategory(AnimalGroup.big, 7), isNull); // မြင်း
       expect(kindForCategory(AnimalGroup.big, 8), isNull); // အခြား
-      expect(kindForCategory(AnimalGroup.small, 4), isNull); // ခွေး
+      expect(kindForCategory(AnimalGroup.small, 5), isNull); // အခြား
+      expect(kindForCategory(AnimalGroup.poultry, 11), isNull); // အခြား
     });
   });
 }

@@ -2,10 +2,10 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:image/image.dart' as img;
-import 'package:tflite_flutter/tflite_flutter.dart';
+import 'package:flutter_litert/flutter_litert.dart';
 
 /// Animal classes the counter can recognise.
-enum AnimalKind { cattle, buffalo, goat, sheep, pig, chicken, duck, other }
+enum AnimalKind { cattle, buffalo, goat, sheep, pig, chicken, duck, horse, dog, other }
 
 extension AnimalKindInfo on AnimalKind {
   String get labelMm => switch (this) {
@@ -16,6 +16,8 @@ extension AnimalKindInfo on AnimalKind {
         AnimalKind.pig => 'ဝက်',
         AnimalKind.chicken => 'ကြက်',
         AnimalKind.duck => 'ဘဲ',
+        AnimalKind.horse => 'မြင်း',
+        AnimalKind.dog => 'ခွေး',
         AnimalKind.other => 'အခြား',
       };
 
@@ -24,6 +26,8 @@ extension AnimalKindInfo on AnimalKind {
         AnimalKind.cattle || AnimalKind.buffalo => 'big',
         AnimalKind.goat || AnimalKind.sheep || AnimalKind.pig => 'small',
         AnimalKind.chicken || AnimalKind.duck => 'poultry',
+        AnimalKind.horse => 'big',
+        AnimalKind.dog => 'small',
         AnimalKind.other => 'other',
       };
 }
@@ -61,6 +65,7 @@ class TfliteAnimalDetector implements AnimalDetector {
   static const String modelAsset = 'assets/models/animal_detector.tflite';
 
   /// Class labels in training order (update together with the model).
+  /// Must match ml/data-v2.yaml.
   static const List<String> labels = [
     'cattle',
     'buffalo',
@@ -69,6 +74,8 @@ class TfliteAnimalDetector implements AnimalDetector {
     'pig',
     'chicken',
     'duck',
+    'horse',
+    'dog',
   ];
 
   static const double _confidenceThreshold = 0.35;
@@ -91,10 +98,15 @@ class TfliteAnimalDetector implements AnimalDetector {
     final decoded = img.decodeImage(bytes);
     if (decoded == null) return const [];
 
-    final inputShape = _interpreter.getInputTensor(0).shape; // [1, h, w, 3]
-    final size = inputShape[1];
-    final resized = img.copyResize(decoded, width: size, height: size);
-    final input = _toInput(resized, size);
+    final inputShape = _interpreter.getInputTensor(0).shape;
+    // The exported model is either NHWC [1, h, w, 3] or NCHW [1, 3, h, w]
+    // depending on the export pipeline.
+    final channelsFirst =
+        inputShape.length == 4 && inputShape[1] == 3 && inputShape[3] != 3;
+    final height = channelsFirst ? inputShape[2] : inputShape[1];
+    final width = channelsFirst ? inputShape[3] : inputShape[2];
+    final resized = img.copyResize(decoded, width: width, height: height);
+    final input = _toInput(resized, height, width, channelsFirst);
 
     final outputShape = _interpreter.getOutputTensor(0).shape;
     final output = _allocateOutput(outputShape);
@@ -103,14 +115,23 @@ class TfliteAnimalDetector implements AnimalDetector {
     return _parseOutput(output, outputShape);
   }
 
-  List<List<List<List<double>>>> _toInput(img.Image image, int size) {
-    return [
-      List.generate(size, (y) {
-        return List.generate(size, (x) {
-          final pixel = image.getPixel(x, y);
-          return [pixel.r / 255.0, pixel.g / 255.0, pixel.b / 255.0];
-        });
+  Object _toInput(img.Image image, int height, int width, bool channelsFirst) {
+    final pixels = List.generate(
+      height,
+      (y) => List.generate(width, (x) {
+        final pixel = image.getPixel(x, y);
+        return [pixel.r / 255.0, pixel.g / 255.0, pixel.b / 255.0];
       }),
+    );
+    if (!channelsFirst) return [pixels];
+    return [
+      List.generate(
+        3,
+        (c) => List.generate(
+          height,
+          (y) => List.generate(width, (x) => pixels[y][x][c]),
+        ),
+      ),
     ];
   }
 
@@ -237,6 +258,8 @@ class TfliteAnimalDetector implements AnimalDetector {
     if (lower.contains('pig')) return AnimalKind.pig;
     if (lower.contains('chicken') || lower.contains('hen')) return AnimalKind.chicken;
     if (lower.contains('duck')) return AnimalKind.duck;
+    if (lower.contains('horse')) return AnimalKind.horse;
+    if (lower.contains('dog')) return AnimalKind.dog;
     return AnimalKind.other;
   }
 }
