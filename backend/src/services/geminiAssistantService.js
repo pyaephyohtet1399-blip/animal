@@ -1,4 +1,5 @@
 const { GoogleGenAI, Type } = require('@google/genai');
+const mongoose = require('mongoose');
 
 const ApiError = require('../utils/apiError');
 const livestockTools = require('./livestockTools');
@@ -369,9 +370,45 @@ const chat = async (user, message, history = []) => {
     contents.push({ role: 'user', parts: [{ text: message }] });
   }
   const toolCalls = [];
-  const systemInstruction = `${CHAT_SYSTEM_INSTRUCTION}\n\nCurrent date: ${new Date()
-    .toISOString()
-    .slice(0, 10)}`;
+
+  // Deterministic pre-router: the local parser classifies the question first so
+  // the model gets a tool hint instead of guessing between similar tools.
+  let routerHint = '';
+  if (looksLikeDataQuestion(message) && mongoose.connection.readyState === 1) {
+    try {
+      const local = await assistantService.query(user, message);
+      const animalType = local.entities?.animalType ?? null;
+      const suggestedTool =
+        local.intent === 'top'
+          ? animalType === 'poultry'
+            ? 'getVillageWithHighestPoultryCount'
+            : 'getVillageWithHighestAnimalCount'
+          : local.intent === 'count'
+            ? 'getAnimalCountByVillage (one village/species) or getLivestockStatistics (overall summary)'
+            : null;
+      routerHint = [
+        'Deterministic router hint for this question (trust it for tool choice):',
+        `- detected intent: ${local.intent}`,
+        `- detected animal group: ${animalType ?? 'none'}`,
+        `- detected place: ${local.entities?.location?.name ?? 'none'}`,
+        `- matching categories: ${(local.entities?.categories ?? []).join(', ') || 'none'}`,
+        suggestedTool ? `- suggested tool: ${suggestedTool}` : '',
+        `- local draft answer (verify with a tool call before using): ${local.answer}`
+      ]
+        .filter(Boolean)
+        .join('\n');
+    } catch {
+      routerHint = '';
+    }
+  }
+
+  const systemInstruction = [
+    CHAT_SYSTEM_INSTRUCTION,
+    `Current date: ${new Date().toISOString().slice(0, 10)}`,
+    routerHint
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
   for (let round = 0; round < MAX_CHAT_ROUNDS; round += 1) {
     let response;
